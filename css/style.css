@@ -305,3 +305,5 @@ body.view-play { background: linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 40%); }
 .slots.reveal .slot-bets { flex-grow: 0; min-height: 3.6em; }
 .tv .pay-grid { flex-grow: 1; min-height: 0; }
 .tv .pay-card { overflow: hidden; }
+/* Gradient text clips letters that hang below the line (g, y, p): give them room */
+.tv-title, .tv-start-title, .phone-title { line-height: 1.15; padding-bottom: 0.08em; }
