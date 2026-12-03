@@ -233,3 +233,75 @@ body.view-play { background: var(--card); }
 .mode-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .mode-switch button { border: 0; background: var(--card); padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .mode-switch button.on { background: var(--ink); color: #fff; }
+
+/* ── Color pass ─────────────────────────────────────────────────────── */
+:root { --accent: #6D28D9; --accent-soft: #EDE9FE; --gold: #F59E0B; }
+/* No accidental double-tap zoom on phones; no text selection when tapping fast */
+html, body, button, .key, .step { touch-action: manipulation; }
+button { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+/* TV: colorful backdrop and title */
+body.view-tv { background: linear-gradient(135deg, #EEF2FF 0%, #FDF2F8 50%, #FFF7ED 100%); }
+.tv-title { background: linear-gradient(90deg, #6D28D9, #DB2777 55%, #EA580C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tv-start-title { background: linear-gradient(90deg, #6D28D9, #DB2777 55%, #EA580C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.eyebrow { color: #7C3AED; }
+.question-card { border-top: 8px solid; border-image: linear-gradient(90deg, #6D28D9, #DB2777, #EA580C) 1; }
+.answer-card { border: 0; background: linear-gradient(90deg, #6D28D9, #DB2777); color: #fff; }
+.answer-card .muted { color: #F5F3FF; }
+.clock { border-color: #C4B5FD; color: #5B21B6; }
+.status-tile.done { box-shadow: 0 4px 12px rgba(24, 24, 27, 0.15); }
+.solo-grid .lobby-player.colored { border-left: 8px solid; gap: 0.6em; }
+.pdot { width: 0.8em; height: 0.8em; border-radius: 999px; display: inline-block; }
+.score-card .bar { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.12); }
+.pip.done { background: linear-gradient(90deg, #6D28D9, #DB2777); }
+
+/* Odds tiers: each payout level has its own color */
+.odds.o2 { background: #0F766E; color: #fff; }
+.odds.o3 { background: #2563EB; color: #fff; }
+.odds.o4 { background: #7C3AED; color: #fff; }
+.odds.o5 { background: #BE185D; color: #fff; }
+.odds.o6 { background: #C2410C; color: #fff; }
+.bet-odds.o2 { color: #0F766E; } .bet-odds.o3 { color: #2563EB; } .bet-odds.o4 { color: #7C3AED; }
+.bet-odds.o5 { color: #BE185D; } .bet-odds.o6 { color: #C2410C; }
+.slot.win .slot-value { background: var(--gold); color: #422006; border: 3px solid #B45309; }
+.slot.win .odds { background: var(--gold); color: #422006; }
+.slots.pre-reveal .slot.win .odds.o2 { background: #0F766E; color: #fff; }
+.slots.pre-reveal .slot.win .odds.o3 { background: #2563EB; color: #fff; }
+.slots.pre-reveal .slot.win .odds.o4 { background: #7C3AED; color: #fff; }
+.slots.pre-reveal .slot.win .odds.o5 { background: #BE185D; color: #fff; }
+.slots.pre-reveal .slot.win .odds.o6 { background: #C2410C; color: #fff; }
+
+/* Theme cards get a color stripe */
+.theme-card { border-top: 10px solid var(--theme, var(--accent)); }
+.theme-card.selected { border: 3px solid var(--theme); border-top-width: 10px; }
+.theme-card .theme-name { color: var(--theme); }
+.theme-tag { background: var(--theme, var(--ink)); }
+
+/* Phone */
+body.view-play { background: linear-gradient(180deg, #F5F3FF 0%, #FFFFFF 40%); }
+.phone-title { background: linear-gradient(90deg, #6D28D9, #DB2777); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.me-chip { padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; }
+.primary { background: var(--accent); }
+.primary:active { background: #5B21B6; }
+.key { background: var(--accent-soft); border-color: #DDD6FE; color: #3B0764; }
+.key:active { background: #DDD6FE; }
+.guess-display { border-color: var(--accent); }
+.bet-row.chosen { border-color: var(--accent); background: var(--accent-soft); }
+.bet-tokens { color: var(--accent); }
+.step { width: 52px; height: 44px; font-size: 22px; border-color: #C4B5FD; color: #5B21B6; }
+.stake-row { flex-wrap: wrap; gap: 8px; border-color: #DDD6FE; background: #FAF5FF; }
+.stake-quick { display: flex; gap: 8px; width: 100%; }
+.quick { flex: 1; height: 40px; border-radius: 10px; border: 1px solid #C4B5FD; background: #fff; color: #5B21B6; font-weight: 700; font-size: 15px; }
+.stat { background: #fff; }
+
+/* Host */
+.phase.now { background: var(--accent); border-color: var(--accent); }
+.round-item.cur { background: var(--accent-soft); border-color: var(--accent); }
+.set-btn.selected { border-color: var(--accent); background: var(--accent-soft); }
+.mode-switch button.on { background: var(--accent); }
+/* Reveal: board shrinks to fit so the payouts never cover it */
+.slots.reveal { flex-grow: 0; }
+.slots.reveal .slot-value { min-height: 3.2em; padding: 0.5em 0.3em; }
+.slots.reveal .slot-bets { flex-grow: 0; min-height: 3.6em; }
+.tv .pay-grid { flex-grow: 1; min-height: 0; }
+.tv .pay-card { overflow: hidden; }

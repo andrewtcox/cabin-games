@@ -124,13 +124,30 @@ const teamChip = (t, extra = '') => `<span class="team-chip team-${t} ${extra}">
 const oddsTxt = (o) => `${o}:1`;
 const SOLO = () => !!G.noTeams; // "every player for themselves" mode
 
+// Each player gets their own color (picked when they join), used everywhere in solo mode.
+const PLAYER_COLORS = ['#E11D48', '#2563EB', '#15803D', '#7C3AED', '#C2410C', '#0F766E', '#BE185D', '#4F46E5', '#B45309', '#0369A1', '#A21CAF', '#4D7C0F'];
+function pcolor(pid) {
+  const p = players()[pid];
+  if (p && Number.isInteger(p.color)) return PLAYER_COLORS[p.color % PLAYER_COLORS.length];
+  const order = Object.entries(players()).sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0)).map(([k]) => k);
+  return PLAYER_COLORS[Math.max(0, order.indexOf(pid)) % PLAYER_COLORS.length];
+}
+// Inline color for a player's tile/dot: their own color in solo mode, their team color otherwise.
+const pfill = (pid) => (SOLO() ? `style="background:${pcolor(pid)};color:#fff"` : '');
+const pcls = (p) => 'team-' + (SOLO() ? 0 : p.team);
+function freeColor() {
+  const used = new Set(Object.entries(players()).filter(([pid]) => pid !== PID).map(([, p]) => p.color));
+  for (let i = 0; i < PLAYER_COLORS.length; i++) if (!used.has(i)) return i;
+  return playerCount() % PLAYER_COLORS.length;
+}
+
 // Who won the game, for the TV / phone game-over screens.
 function outcome() {
   if (SOLO()) {
     const r = rankPlayers(players());
     const top = r[0];
     const tie = top && r[1] && r[1].chips === top.chips;
-    return { cls: '', title: !top ? 'Game over' : tie ? 'It’s a tie!' : esc(top.name) + ' wins!', score: top ? `${top.chips} chips` : '' };
+    return { cls: '', style: top && !tie ? `style="background:${pcolor(top.pid)};color:#fff;border:0"` : '', title: !top ? 'Game over' : tie ? 'It’s a tie!' : esc(top.name) + ' wins!', score: top ? `${top.chips} chips` : '' };
   }
   const tt = teamTotals(players());
   const winner = (tt[1] || 0) === (tt[2] || 0) ? null : (tt[1] || 0) > (tt[2] || 0) ? 1 : 2;
@@ -150,7 +167,7 @@ function betsBySlot() {
     if (!p) continue;
     for (const [key, n] of Object.entries(b.tokens || {})) {
       by[key] = by[key] || { tokens: [], chips: 0 };
-      for (let i = 0; i < n; i++) by[key].tokens.push({ i: initials(p.name), team: p.team });
+      for (let i = 0; i < n; i++) by[key].tokens.push({ i: initials(p.name), team: p.team, pid });
     }
     for (const [key, n] of Object.entries(b.chips || {})) {
       by[key] = by[key] || { tokens: [], chips: 0 };
@@ -179,10 +196,10 @@ function renderTV() {
 
 function tvLobby() {
   const ps = players();
-  const soloList = Object.values(ps).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+  const soloList = Object.entries(ps).map(([pid, p]) => ({ pid, ...p })).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
   const teams = SOLO()
     ? `<div class="card lobby-team solo"><div class="row-between"><span class="team-chip lg team-0">Every player for themselves</span><span class="muted">${soloList.length} joined</span></div>
-        <div class="solo-grid">${soloList.map((p) => `<div class="lobby-player">${esc(p.name)}</div>`).join('') || '<div class="lobby-player open">Waiting for players…</div>'}</div></div>`
+        <div class="solo-grid">${soloList.map((p) => `<div class="lobby-player colored" style="border-left-color:${pcolor(p.pid)}"><span class="pdot" style="background:${pcolor(p.pid)}"></span>${esc(p.name)}</div>`).join('') || '<div class="lobby-player open">Waiting for players…</div>'}</div></div>`
     : [1, 2].map((t) => {
     const list = Object.values(ps).filter((p) => p.team === t).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
     const slots = list.map((p) => `<div class="lobby-player">${esc(p.name)}</div>`);
@@ -210,7 +227,7 @@ function tvGuessing() {
   const g = curGuesses();
   const tiles = rankPlayersByTeam().map((p) => {
     const done = g[p.pid] !== undefined;
-    return `<div class="status-tile ${done ? 'done team-' + (SOLO() ? 0 : p.team) : 'waiting'}"><div class="st-name">${esc(p.name)}</div><div class="st-status">${done ? '✓ locked in' : 'thinking…'}</div></div>`;
+    return `<div class="status-tile ${done ? 'done ' + pcls(p) : 'waiting'}" ${done ? pfill(p.pid) : ''}><div class="st-name">${esc(p.name)}</div><div class="st-status">${done ? '✓ locked in' : 'thinking…'}</div></div>`;
   }).join('');
   const n = Object.keys(g).filter((pid) => players()[pid]).length;
   return `
@@ -231,17 +248,17 @@ function tvSlots(mode) {
   const board = curBoard();
   const by = betsBySlot();
   const res = curResults();
-  return `<div class="slots" style="grid-template-columns: repeat(${board.length}, minmax(0, 1fr))">` + board.map((s) => {
+  return `<div class="slots ${mode === 'reveal' ? 'reveal' : ''}" style="grid-template-columns: repeat(${board.length}, minmax(0, 1fr))">` + board.map((s) => {
     const b = by[s.key] || { tokens: [], chips: 0 };
     const win = res && res.winKey === s.key;
     const cls = mode === 'reveal' ? (win ? 'slot win' : 'slot dim') : 'slot';
     const mid = s.odds === 2 ? 'mid' : '';
     return `<div class="${cls}" data-slot="${s.key}">
-      <div class="odds ${mid}">${oddsTxt(s.odds)}</div>
+      <div class="odds o${s.odds} ${mid}">${oddsTxt(s.odds)}</div>
       <div class="slot-value ${s.key === LOWER_KEY ? 'lower' : ''}">${esc(slotLabel(s))}</div>
       <div class="slot-bets">
         <div class="tiny-label">${win && mode === 'reveal' ? 'WINNER' : 'Bets'}</div>
-        <div class="bet-dots">${b.tokens.map((t) => `<span class="bet-dot team-${SOLO() ? 0 : t.team}">${esc(t.i)}</span>`).join('')}</div>
+        <div class="bet-dots">${b.tokens.map((t) => `<span class="bet-dot team-${SOLO() ? 0 : t.team}" ${pfill(t.pid)}>${esc(t.i)}</span>`).join('')}</div>
         <div class="muted small">${b.chips ? '+' + b.chips + ' chip' + (b.chips > 1 ? 's' : '') : ''}</div>
       </div>
     </div>`;
@@ -292,7 +309,7 @@ function tvScores() {
   const rows = ranked.map((p, i) => `
     <div class="score-row">
       <div class="rank">${i + 1}</div><div class="sname">${esc(p.name)}</div>
-      <div class="bar-track"><div class="bar team-${SOLO() ? 0 : p.team}" style="width:${Math.round((p.chips / max) * 100)}%"></div></div>
+      <div class="bar-track"><div class="bar team-${SOLO() ? 0 : p.team}" style="${SOLO() ? 'background:' + pcolor(p.pid) + ';' : ''}width:${Math.round((p.chips / max) * 100)}%"></div></div>
       <div class="schips">${p.chips}</div>
       <div class="sdelta ${p.lastDelta > 0 ? 'pos' : p.lastDelta < 0 ? 'neg' : 'muted'}">${p.lastDelta > 0 ? '+' + p.lastDelta : p.lastDelta < 0 ? '−' + Math.abs(p.lastDelta) : '0'}</div>
     </div>`).join('');
@@ -307,8 +324,8 @@ function tvScores() {
 
 function tvThemes() {
   const themes = Array.isArray(G.themes) ? G.themes : Object.values(G.themes || {});
-  const cards = themes.map((t) => `
-    <div class="theme-card ${G.setId === t.id ? 'selected' : ''}">
+  const cards = themes.map((t, i) => `
+    <div class="theme-card ${G.setId === t.id ? 'selected' : ''}" style="--theme:${PLAYER_COLORS[(i * 5) % PLAYER_COLORS.length]}">
       ${G.setId === t.id ? '<div class="theme-tag">Tonight’s pick</div>' : ''}
       <div class="theme-name">${esc(t.name)}</div>
       <div class="muted">${esc(t.desc)}</div>
@@ -344,7 +361,7 @@ function tvOver() {
   const o = outcome();
   const top = rankPlayers(players())[0];
   return `
-    <div class="over-banner ${o.cls}">
+    <div class="over-banner ${o.cls}" ${o.style || ''}>
       <div class="eyebrow">Game over</div>
       <div class="over-title">${o.title}</div>
       <div class="big">${o.score}${top && !SOLO() ? ` · Top player: ${esc(top.name)} (${top.chips})` : ''}${G.setName ? ' · ' + esc(G.setName) : ''}</div>
@@ -415,7 +432,7 @@ function renderPlayer() {
   if (!me()) return phoneJoin();
   syncDraft();
   const p = me();
-  const head = `<div class="phone-head"><span>${esc(p.name)}${SOLO() ? '' : ' · ' + teamChip(p.team, 'sm')}</span><span class="strong">${p.chips || 0} chips</span></div>`;
+  const head = `<div class="phone-head"><span class="me-chip" style="background:${SOLO() ? pcolor(PID) : p.team === 1 ? 'var(--t1)' : 'var(--t2)'};color:${!SOLO() && p.team === 2 ? 'var(--t2-ink)' : '#fff'}">${esc(p.name)}${SOLO() ? '' : ' · ' + esc(teamName(p.team))}</span><span class="strong">${p.chips || 0} chips</span></div>`;
   const body = { lobby: phoneLobby, themes: phoneLobby, guessing: phoneGuess, betting: phoneBet, reveal: phoneResult, scores: phoneResult, over: phoneOver }[G.phase] || phoneLobby;
   return `<div class="phone">${head}${body()}</div>`;
 }
@@ -491,7 +508,7 @@ function phoneBet() {
     const n = draft.tokens[s.key] || 0;
     const yours = mine !== undefined && s.value === mine;
     return `<div class="bet-row ${n ? 'chosen' : ''}">
-      <div class="bet-odds">${oddsTxt(s.odds)}</div>
+      <div class="bet-odds o${s.odds}">${oddsTxt(s.odds)}</div>
       <div class="bet-val">${esc(slotLabel(s))}${yours ? ' <span class="muted small">(yours)</span>' : ''}</div>
       <div class="bet-tokens">${'●'.repeat(n)}</div>
       <button class="step" data-act="tok" data-key="${s.key}" data-d="-1" aria-label="Remove token" ${n ? '' : 'disabled'}>−</button>
@@ -503,7 +520,12 @@ function phoneBet() {
     return `<div class="stake-row"><div class="small strong">Stake chips on ${esc(slotLabel(s))}</div>
       <div class="stepper"><button class="step" data-act="chip" data-key="${s.key}" data-d="-1" aria-label="Fewer chips" ${n ? '' : 'disabled'}>−</button>
       <span class="strong">${n}</span>
-      <button class="step" data-act="chip" data-key="${s.key}" data-d="1" aria-label="More chips" ${chipsStaked() < myChips ? '' : 'disabled'}>+</button></div></div>`;
+      <button class="step" data-act="chip" data-key="${s.key}" data-d="1" aria-label="More chips" ${chipsStaked() < myChips ? '' : 'disabled'}>+</button></div>
+      <div class="stake-quick">
+        <button class="quick" data-act="chip" data-key="${s.key}" data-d="5" ${chipsStaked() < myChips ? '' : 'disabled'}>+5</button>
+        <button class="quick" data-act="chipAll" data-key="${s.key}" ${chipsStaked() < myChips ? '' : 'disabled'}>All in</button>
+        <button class="quick" data-act="chipClear" data-key="${s.key}" ${n ? '' : 'disabled'}>Clear</button>
+      </div></div>`;
   }).join('');
   return `
     <div class="phone-q-meta"><span class="muted strong small">${roundLabel()} · Bets</span><span class="muted small">no time limit</span></div>
@@ -706,7 +728,7 @@ function renderHost() {
     const betTxt = bet ? Object.entries(bet.tokens || {}).map(([k, n]) => `${n}× ${label(k)}${bet.chips && bet.chips[k] ? ` +${bet.chips[k]}c` : ''}`).join(', ') + (bet.locked ? ' ✓' : '') : (G.phase === 'betting' ? '<span class="warn">waiting…</span>' : '—');
     const guessTxt = g[p.pid] !== undefined ? formatNum(g[p.pid]) : (G.phase === 'guessing' ? '<span class="warn">waiting…</span>' : '—');
     return `<div class="prow">
-      <div class="pname"><span class="dot team-${SOLO() ? 0 : p.team}"></span>${esc(p.name)}</div>
+      <div class="pname"><span class="dot team-${SOLO() ? 0 : p.team}" ${SOLO() ? `style="background:${pcolor(p.pid)}"` : ''}></span>${esc(p.name)}</div>
       <div>${guessTxt}</div><div class="small">${betTxt}</div><div class="right strong">${p.chips || 0}</div>
       <div class="pactions">
         ${SOLO() ? '' : `<button class="mini" data-act="moveTeam" data-pid="${p.pid}" title="Move to other team">⇄</button>`}
@@ -916,7 +938,7 @@ const HOST_ACTIONS = {
   playAgain() {
     snapshot();
     const ps = {};
-    for (const [pid, p] of Object.entries(players())) ps[pid] = { name: p.name, team: p.team, chips: 0, joinedAt: p.joinedAt || 0 };
+    for (const [pid, p] of Object.entries(players())) ps[pid] = { name: p.name, team: p.team, chips: 0, joinedAt: p.joinedAt || 0, ...(Number.isInteger(p.color) ? { color: p.color } : {}) };
     backend.setRoot({ phase: 'lobby', round: 0, players: ps, ...(G.noTeams ? { noTeams: true } : {}) });
   },
   newGame() {
@@ -1005,7 +1027,7 @@ const ACTIONS = {
     const taken = Object.entries(players()).some(([pid, p]) => pid !== PID && String(p.name || '').toLowerCase() === name.toLowerCase());
     if (taken) { joinError = 'Someone already has that name — add an initial.'; return render(); }
     joinError = '';
-    backend.update({ [`players/${PID}`]: { name, team: SOLO() ? 0 : joinTeam, chips: 0, joinedAt: backend.now() } });
+    backend.update({ [`players/${PID}`]: { name, team: SOLO() ? 0 : joinTeam, chips: 0, joinedAt: backend.now(), color: freeColor() } });
   },
   key(d) {
     const k = d.k;
@@ -1042,12 +1064,21 @@ const ACTIONS = {
     saveBets(); render();
   },
   chip(d) {
-    const n = (draft.chips[d.key] || 0) + Number(d.d);
-    if (n < 0 || (Number(d.d) > 0 && chipsStaked() >= (me().chips || 0))) return;
+    const cur = draft.chips[d.key] || 0;
+    const room = (me().chips || 0) - chipsStaked(); // chips not yet staked anywhere
+    const n = Math.max(0, cur + Math.min(Number(d.d), room));
+    if (n === cur) return;
     draft.chips[d.key] = n;
     draft.locked = false;
     saveBets(); render();
   },
+  chipAll(d) {
+    const room = (me().chips || 0) - chipsStaked();
+    if (room <= 0) return;
+    draft.chips[d.key] = (draft.chips[d.key] || 0) + room;
+    draft.locked = false; saveBets(); render();
+  },
+  chipClear(d) { delete draft.chips[d.key]; draft.locked = false; saveBets(); render(); },
   lockBets() { draft.locked = true; saveBets(); render(); },
 
   ...HOST_ACTIONS,
